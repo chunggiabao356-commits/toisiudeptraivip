@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gửi may mắn đến chị</title>
+<meta name="claude:search" content="Trang chúc may mắn thi cử kiểu thiệp: màn đầu có tiêu đề và cỏ bốn lá, chạm vào cỏ để lời chúc viết tay và cỏ bốn lá rơi trong không gian 3D, kéo để xoay xem các hướng. Nền xanh lá, chữ viết tay, dùng được trên điện thoại và máy tính.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    box-sizing: border-box;
+    --mint-1: #f3fbee;
+    --mint-2: #d5efc4;
+    --ink: #1d5a36;
+    --hand: Caveat, 'Bradley Hand', 'Segoe Print', 'Segoe Script', 'Comic Sans MS', cursive;
+  }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #134a33;
+    font-family: var(--hand);
+  }
+
+  /* Màn đầu: nền xanh mint, tiêu đề và cỏ 4 lá */
+  .landing {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, var(--mint-1) 0%, var(--mint-2) 100%);
+    overflow: hidden;
+    transition: opacity 0.9s ease;
+  }
+
+  body.is-rain .landing {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .deco {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .deco-item {
+    position: absolute;
+  }
+
+  .deco-item svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  h1 {
+    margin: 0 0 18px;
+    font-family: var(--hand);
+    font-weight: 700;
+    font-size: clamp(2.6rem, 10vw, 4.4rem);
+    line-height: 1.05;
+    color: var(--ink);
+    text-align: center;
+  }
+
+  .clover-btn {
+    background: none;
+    border: 0;
+    padding: 12px;
+    cursor: pointer;
+    border-radius: 28px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bob {
+    display: block;
+    animation: bob 3.2s ease-in-out infinite;
+  }
+
+  .clover-btn svg {
+    display: block;
+    width: min(56vw, 240px);
+    height: auto;
+    filter: drop-shadow(0 12px 16px rgba(31, 122, 72, 0.28));
+    transition: transform 0.25s ease;
+  }
+
+  .clover-btn:hover svg { transform: scale(1.05); }
+  .clover-btn:active svg { transform: scale(0.97); }
+
+  .clover-btn:focus-visible {
+    outline: 3px solid #1f7a48;
+    outline-offset: 4px;
+  }
+
+  @keyframes bob {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-10px) rotate(3deg); }
+  }
+
+  .tip {
+    margin: 4px 0 0;
+    font-family: var(--hand);
+    font-size: 20px;
+    color: var(--ink);
+    opacity: 0.85;
+    text-align: center;
+  }
+
+  /* Màn chữ rơi 3D: kéo để xoay */
+  #rain {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.9s ease;
+  }
+
+  #rain.show {
+    opacity: 1;
+    pointer-events: auto;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bob { animation: none; }
+  }
+</style>
+</head>
+<body>
+<section class="landing" id="landing">
+  <div class="deco" id="deco" aria-hidden="true"></div>
+  <div class="content">
+    <h1>Gửi may mắn đến chị</h1>
+    <button class="clover-btn" id="start" type="button" aria-label="Chạm để xem lời chúc">
+      <span class="bob" id="cloverBig"></span>
+    </button>
+    <p class="tip">Chạm vào cỏ may mắn nhé</p>
+  </div>
+</section>
+
+<canvas id="rain" aria-hidden="true"></canvas>
+
+<script>
+(function () {
+  // Một cánh tim, đỉnh ở gốc (0,0). Xoay 4 lần để tạo cỏ 4 lá.
+  const LEAF_D = 'M0 0 C-10 -15 -35 -30 -35 -50 C-35 -68 -18 -75 0 -58 C18 -75 35 -68 35 -50 C35 -30 10 -15 0 0 Z';
+  const LEAF = new Path2D(LEAF_D);
+
+  const MESSAGES = [
+    'Chúc chị thi tốt',
+    'Làm bài suôn sẻ',
+    'Tất cả các môn đạt A/A+',
+    'GPA 4.0 lun cho vip=)))'
+  ];
+  const TEXT_COLORS = ['#fffbea', '#d9f7c8', '#ffe27a'];
+  const CLOVER_FILLS = ['#5fd28f', '#7fe0a4', '#49b97a'];
+  const CLOVER_STROKE = '#1f7a48';
+  const EMOJI = '😆';
+  const FONT_FAMILY = "Caveat, 'Bradley Hand', 'Segoe Print', 'Segoe Script', 'Comic Sans MS', cursive";
+  const FONT_SAMPLE = MESSAGES.join(' ') + ' ĂÂĐÊÔƠƯăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ';
+
+  const Z0 = 500;            // khoảng cách mà chữ và cỏ có cỡ đúng như đã định
+  const WORLD_TOP = -700;    // chữ bắt đầu rơi từ đây
+  const WORLD_BOTTOM = 700;  // và biến mất khi xuống quá đây
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const canvas = document.getElementById('rain');
+  const ctx = canvas.getContext('2d');
+  const startBtn = document.getElementById('start');
+  const deco = document.getElementById('deco');
+  const bigSlot = document.getElementById('cloverBig');
+
+  function cloverSVG(viewBox, fill, stroke, stemEnd) {
+    const leaves = [0, 90, 180, 270]
+      .map(a => `<path d="${LEAF_D}" transform="rotate(${a})"/>`)
+      .join('');
+    const stem = stemEnd
+      ? `<path d="M0 0 Q6 ${stemEnd * 0.4} -4 ${stemEnd}" fill="none" stroke="${stroke}" stroke-width="7" stroke-linecap="round"/>`
+      : '';
+    return `<svg viewBox="${viewBox}" aria-hidden="true" focusable="false">` +
+      stem +
+      `<g fill="${fill}" stroke="${stroke}" stroke-width="4" stroke-linejoin="round">${leaves}</g>` +
+      `</svg>`;
+  }
+
+  bigSlot.innerHTML = cloverSVG('-85 -85 170 240', '#49b97a', CLOVER_STROKE, 150);
+
+  for (let i = 0; i < 16; i++) {
+    const el = document.createElement('div');
+    el.className = 'deco-item';
+    el.style.left = (Math.random() * 100) + '%';
+    el.style.top = (Math.random() * 100) + '%';
+    el.style.width = (28 + Math.random() * 40) + 'px';
+    el.style.opacity = (0.2 + Math.random() * 0.25).toFixed(2);
+    el.style.transform = 'rotate(' + Math.round(Math.random() * 360) + 'deg)';
+    el.innerHTML = cloverSVG('-85 -85 170 170', '#2f9e5b', '#1d6b3d');
+    deco.appendChild(el);
+  }
+
+  function drawClover(c, x, y, size, rot, fill, stroke, lineW) {
+    const s = size / 150;
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    c.scale(s, s);
+    c.fillStyle = fill;
+    c.strokeStyle = stroke;
+    c.lineWidth = lineW;
+    c.lineJoin = 'round';
+    for (let k = 0; k < 4; k++) {
+      c.save();
+      c.rotate(k * Math.PI / 2);
+      c.fill(LEAF);
+      c.stroke(LEAF);
+      c.restore();
+    }
+    c.restore();
+  }
+
+  let w = 0, h = 0, dpr = 1, F = 300;
+  let bgCanvas = null;
+  let particles = [];
+  let started = false;
+  let last = 0;
+  let tTimer = 0, cTimer = 0, eTimer = 0;
+  let queue = [];
+
+  // Góc nhìn: yaw quay ngang, pitch quay dọc
+  let yaw = 0, pitch = 0, yawV = 0, pitchV = 0;
+  let dragging = false, lastX = 0, lastY = 0, lastMove = 0;
+
+  function buildBackground() {
+    bgCanvas = document.createElement('canvas');
+    bgCanvas.width = canvas.width;
+    bgCanvas.height = canvas.height;
+    const b = bgCanvas.getContext('2d');
+    b.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const g = b.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#1b5a3c');
+    g.addColorStop(1, '#0d3324');
+    b.fillStyle = g;
+    b.fillRect(0, 0, w, h);
+
+    const step = 120;
+    for (let y = 0; y < h + step; y += step) {
+      for (let x = 0; x < w + step; x += step) {
+        drawClover(
+          b,
+          x + (Math.random() - 0.5) * 50,
+          y + (Math.random() - 0.5) * 50,
+          26 + Math.random() * 14,
+          Math.random() * Math.PI * 2,
+          'rgba(160, 235, 190, 0.07)',
+          'rgba(160, 235, 190, 0.04)',
+          6
+        );
+      }
+    }
+  }
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    w = window.innerWidth;
+    h = window.innerHeight;
+    F = Math.min(w, h) * 0.8;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    buildBackground();
+  }
+
+  function pickMessage() {
+    if (!queue.length) {
+      queue = MESSAGES.slice().sort(() => Math.random() - 0.5);
+    }
+    return queue.pop();
+  }
+
+  // Vị trí ngẫu nhiên quanh người xem, để xoay đến đâu cũng có chữ
+  function randomPos() {
+    const r = 150 + Math.random() * 550;
+    const th = Math.random() * Math.PI * 2;
+    return { x: r * Math.sin(th), z: r * Math.cos(th) };
+  }
+
+  function randomY() {
+    return WORLD_TOP + Math.random() * (WORLD_BOTTOM - WORLD_TOP);
+  }
+
+  function addText(y) {
+    const pos = randomPos();
+    particles.push({
+      kind: 'text',
+      text: pickMessage(),
+      size: 30 * (0.9 + Math.random() * 0.2),
+      color: TEXT_COLORS[(Math.random() * TEXT_COLORS.length) | 0],
+      x: pos.x, z: pos.z,
+      y: y !== undefined ? y : WORLD_TOP,
+      vy: 45 + Math.random() * 25,
+      t: Math.random() * 10,
+      freq: 0.6 + Math.random() * 0.6,
+      amp: 8 + Math.random() * 10,
+      baseRot: (Math.random() - 0.5) * 0.3,
+      rot: 0,
+      baseAlpha: 1
+    });
+  }
+
+  function addClover(y) {
+    const pos = randomPos();
+    particles.push({
+      kind: 'clover',
+      size: 30 + Math.random() * 26,
+      fill: CLOVER_FILLS[(Math.random() * CLOVER_FILLS.length) | 0],
+      x: pos.x, z: pos.z,
+      y: y !== undefined ? y : WORLD_TOP,
+      vy: 40 + Math.random() * 35,
+      t: Math.random() * 10,
+      freq: 0.6 + Math.random() * 0.6,
+      amp: 10 + Math.random() * 14,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 1.4,
+      baseAlpha: 0.8 + Math.random() * 0.2
+    });
+  }
+
+  function addEmoji(y) {
+    const pos = randomPos();
+    particles.push({
+      kind: 'emoji',
+      size: 30 + Math.random() * 8,
+      x: pos.x, z: pos.z,
+      y: y !== undefined ? y : WORLD_TOP,
+      vy: 50 + Math.random() * 25,
+      t: Math.random() * 10,
+      freq: 0.6 + Math.random() * 0.6,
+      amp: 8 + Math.random() * 10,
+      baseRot: (Math.random() - 0.5) * 0.4,
+      rot: 0,
+      baseAlpha: 1
+    });
+  }
+
+  function spawn(dt) {
+    tTimer -= dt;
+    cTimer -= dt;
+    eTimer -= dt;
+    if (tTimer <= 0) {
+      addText();
+      tTimer = 0.6 + Math.random() * 0.3;
+    }
+    if (cTimer <= 0) {
+      addClover();
+      cTimer = 0.25 + Math.random() * 0.15;
+    }
+    if (eTimer <= 0) {
+      addEmoji();
+      eTimer = 1.2 + Math.random() * 0.4;
+    }
+  }
+
+  function update(dt) {
+    for (const p of particles) {
+      p.t += dt;
+      p.y += p.vy * dt;
+      if (p.kind === 'clover') {
+        p.rot += p.vr * dt;
+      } else {
+        p.rot = p.baseRot + Math.sin(p.t * p.freq) * 0.12;
+      }
+    }
+    particles = particles.filter(p => p.y < WORLD_BOTTOM + 150);
+  }
+
+  // Chiếu các điểm 3D lên màn hình, bỏ phần ở sau lưng hoặc ngoài khung, rồi sắp xa trước gần sau
+  function projectAll() {
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const cpit = Math.cos(pitch), spit = Math.sin(pitch);
+    const visible = [];
+
+    for (const p of particles) {
+      const x1 = p.x * cyaw - p.z * syaw;
+      const z1 = p.x * syaw + p.z * cyaw;
+      const y2 = p.y * cpit - z1 * spit;
+      const z2 = p.y * spit + z1 * cpit;
+      if (z2 < 60) continue;
+
+      const k = F / z2;
+      const sm = clamp(Z0 / z2, 0.35, 1.8);
+      const alpha = p.baseAlpha * clamp((z2 - 60) / 120, 0, 1) * clamp((1200 - z2) / 250, 0, 1);
+      if (alpha <= 0.02) continue;
+
+      const sway = Math.sin(p.t * p.freq) * p.amp * sm;
+      const sx = w / 2 + x1 * k + sway;
+      const sy = h / 2 + y2 * k;
+      if (sx < -200 || sx > w + 200 || sy < -200 || sy > h + 200) continue;
+
+      visible.push({ p, z2, sm, alpha, sx, sy });
+    }
+
+    visible.sort((a, b) => b.z2 - a.z2);
+    return visible;
+  }
+
+  function drawItem(v) {
+    const p = v.p;
+    ctx.save();
+    ctx.globalAlpha = v.alpha;
+
+    if (p.kind === 'clover') {
+      drawClover(ctx, v.sx, v.sy, p.size * v.sm, p.rot, p.fill, CLOVER_STROKE, 6);
+    } else {
+      ctx.translate(v.sx, v.sy);
+      ctx.rotate(p.rot);
+      if (p.kind === 'text') {
+        ctx.font = `600 ${p.size * v.sm}px ${FONT_FAMILY}`;
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 2;
+        ctx.fillText(p.text, 0, 0);
+      } else {
+        ctx.font = `${p.size * v.sm}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+        ctx.fillText(EMOJI, 0, 0);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.drawImage(bgCanvas, 0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const v of projectAll()) {
+      drawItem(v);
+    }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    // Sau khi thả tay, góc nhìn tiếp tục trôi chậm rồi dừng
+    if (!dragging) {
+      yaw += yawV;
+      pitch = clamp(pitch + pitchV, -1, 1);
+      yawV *= 0.92;
+      pitchV *= 0.92;
+    }
+
+    spawn(dt);
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    yawV = 0;
+    pitchV = 0;
+    lastMove = performance.now();
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    // Kéo sang phải thì cảnh cũng trôi sang phải, nên góc nhìn quay ngược lại
+    yawV = -dx * 0.005;
+    pitchV = -dy * 0.005;
+    yaw += yawV;
+    pitch = clamp(pitch + pitchV, -1, 1);
+    lastMove = performance.now();
+  });
+
+  function endDrag() {
+    dragging = false;
+    // Nếu ngón tay đứng yên trước khi thả thì không trôi tiếp
+    if (performance.now() - lastMove > 80) {
+      yawV = 0;
+      pitchV = 0;
+    }
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  function beginRain() {
+    document.body.classList.add('is-rain');
+    canvas.classList.add('show');
+
+    // Rải sẵn khắp các hướng để xoay đến đâu cũng có chữ
+    for (let i = 0; i < 32; i++) addText(randomY());
+    for (let i = 0; i < 70; i++) addClover(randomY());
+    for (let i = 0; i < 16; i++) addEmoji(randomY());
+
+    tTimer = 0.2;
+    cTimer = 0;
+    eTimer = 0.5;
+    last = performance.now();
+    requestAnimationFrame(frame);
+  }
+
+  // Nạp font Caveat kèm đúng các ký tự tiếng Việt, tối đa 1,5 giây rồi vẫn chạy
+  // (nếu mạng chậm, chữ sẽ dùng font viết tay dự phòng và vẫn hiện bình thường)
+  function start() {
+    if (started) return;
+    started = true;
+
+    const fontReady = (document.fonts && document.fonts.load)
+      ? document.fonts.load('600 30px Caveat', FONT_SAMPLE).catch(function () {})
+      : Promise.resolve();
+    const timeout = new Promise(function (resolve) { setTimeout(resolve, 1500); });
+
+    Promise.race([fontReady, timeout]).then(beginRain);
+  }
+
+  startBtn.addEventListener('click', start);
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  resize();
+})();
+</script>
+</body>
+</html>
